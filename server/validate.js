@@ -1,5 +1,5 @@
 import { DEFAULT_DOCS } from "./catalog.js";
-import { db } from "./db.js";
+import { db, getSettings } from "./db.js";
 
 function all(sql, ...args) {
   return db.prepare(sql).all(...args);
@@ -60,7 +60,13 @@ export function validateApplication(applicationId) {
   const reps = all("SELECT * FROM representatives WHERE application_id = ? ORDER BY slot", applicationId);
   const rep1 = reps.find((rep) => rep.slot === 1);
   const rep2 = reps.find((rep) => rep.slot === 2);
-  const documents = JSON.parse(get("SELECT value FROM settings WHERE key = 'documents'")?.value || "null") || DEFAULT_DOCS;
+  let documents = DEFAULT_DOCS;
+  try {
+    const parsed = JSON.parse(getSettings().documents || "null");
+    if (Array.isArray(parsed)) documents = parsed;
+  } catch {
+    documents = DEFAULT_DOCS;
+  }
   const fileCount = {};
   for (const file of all("SELECT rep_slot, doc_id FROM files WHERE application_id = ?", applicationId)) {
     const key = `${file.rep_slot}_${file.doc_id}`;
